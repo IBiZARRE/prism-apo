@@ -1,0 +1,93 @@
+name: Build & Test PrismAPO (Windows x64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-build:
+    name: Windows x64 MSVC Build & Test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace unit tests
+        run: cargo test --workspace --verbose
+
+      - name: Build release binaries (.exe + .dll)
+        run: cargo build --release --workspace
+
+      - name: Verify COM DLL exports on prism_apo.dll
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem -Path "$vsPath\VC\Tools\MSVC" -Filter dumpbin.exe -Recurse | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          $exports = & $dumpbin.FullName /EXPORTS target\release\prism_apo.dll | Out-String
+          Write-Host $exports
+          foreach ($sym in @("DllGetClassObject", "DllCanUnloadNow", "DllRegisterServer", "DllUnregisterServer")) {
+            if ($exports -notmatch $sym) {
+              throw "Missing required COM export: $sym"
+            }
+          }
+
+      - name: Package portable Windows x64 ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/PrismAPO | Out-Null
+          Copy-Item target/release/prism-apo.exe dist/PrismAPO/prism-apo.exe
+          Copy-Item target/release/prism_apo.dll dist/PrismAPO/prism_apo.dll
+          Copy-Item README.md dist/PrismAPO/README.md
+          Copy-Item LICENSE dist/PrismAPO/LICENSE
+          Compress-Archive -Path dist/PrismAPO/* -DestinationPath dist/PrismAPO-windows-x64.zip -Force
+          Get-FileHash dist/PrismAPO-windows-x64.zip -Algorithm SHA256 | Format-List
+
+      - name: Upload PrismAPO-windows-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrismAPO-windows-x64
+          path: |
+            dist/PrismAPO-windows-x64.zip
+            target/release/prism-apo.exe
+            target/release/prism_apo.dll
+          retention-days: 90
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/PrismAPO-windows-x64.zip
+            target/release/prism-apo.exe
+            target/release/prism_apo.dll
+
+  linux-core-tests:
+    name: Linux DSP & Core Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Test DSP, Core, Plugins, and APO non-Windows modules
+        run: cargo test -p prism-core -p prism-dsp -p prism-plugins -p prism-apo

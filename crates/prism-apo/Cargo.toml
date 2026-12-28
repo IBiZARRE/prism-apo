@@ -1,0 +1,22 @@
+[package]
+name = "prism-apo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "prism_apo"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+prism-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+prism-dsp.workspace = true
+base64.workspace = true
+parking_lot.workspace = true
+windows.workspace = true
+windows-core.workspace = true
