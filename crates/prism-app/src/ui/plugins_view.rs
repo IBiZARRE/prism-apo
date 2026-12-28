@@ -8,9 +8,10 @@ use prism_plugins::{
 use uuid::Uuid;
 
 use crate::theme::{
-    card_frame, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE,
-    BG_DEEP, BORDER_SUBTLE, TEXT_MUTED,
+    acrylic_card, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE,
+    ACCENT_VIOLET, BORDER_SUBTLE, GLASS_RECESSED, TEXT_MUTED, TEXT_PRIMARY,
 };
+use crate::widgets::fluent_toggle;
 
 #[derive(Default)]
 pub struct PluginsViewState {
@@ -29,27 +30,24 @@ pub fn show_plugins_view(
 ) -> bool {
     let mut changed = false;
 
-    // Header & Direct Import Card.
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .checkbox(
-                    &mut cfg.enabled,
-                    RichText::new("VST2 (ReaPlugs) & VST3 Plugin Rack Active")
-                        .strong()
-                        .size(14.0),
-                )
-                .changed()
-            {
+            if fluent_toggle(ui, &mut cfg.enabled, ACCENT_CYAN).changed() {
                 changed = true;
             }
+            ui.label(
+                RichText::new("VST2 (REAPLUGS) & VST3 PLUGIN RACK ACTIVE")
+                    .strong()
+                    .size(13.0)
+                    .color(if cfg.enabled { TEXT_PRIMARY } else { TEXT_MUTED }),
+            );
             if state.bridge_active {
                 status_pill(ui, "APO Audio Bridge Online (Crash-Isolated)", ACCENT_EMERALD);
             } else {
                 status_pill(ui, "APO Bridge Standby", ACCENT_AMBER);
             }
         });
-        ui.add_space(4.0);
+        ui.add_space(5.0);
         ui.label(
             RichText::new(
                 "Import 64-bit VST2 (.dll, including Cockos ReaPlugs like ReaEQ, ReaComp, ReaFir, ReaGate) or VST3 (.vst3) plugins directly into your real-time Windows audio chain. Plugins run inside PrismAPO's isolated host so a misbehaving VST can never crash Windows Audio (audiodg.exe).",
@@ -61,7 +59,7 @@ pub fn show_plugins_view(
 
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button(RichText::new("+ Import VST2 (.dll) / VST3 File").strong())
+                .button(RichText::new("+ IMPORT VST2 (.DLL) / VST3 FILE").size(11.0).strong())
                 .clicked()
             {
                 if let Some(path) = rfd::FileDialog::new()
@@ -92,7 +90,10 @@ pub fn show_plugins_view(
                 }
             }
 
-            if ui.button("+ Import .vst3 Bundle Folder").clicked() {
+            if ui
+                .button(RichText::new("+ IMPORT .VST3 BUNDLE FOLDER").size(11.0).strong())
+                .clicked()
+            {
                 if let Some(folder) = rfd::FileDialog::new().pick_folder() {
                     match probe_plugin_file(&folder) {
                         Ok(info) => {
@@ -114,7 +115,10 @@ pub fn show_plugins_view(
                 }
             }
 
-            if ui.button("Scan Installed Plugin Folders").clicked() {
+            if ui
+                .button(RichText::new("SCAN INSTALLED FOLDERS").size(11.0).strong())
+                .clicked()
+            {
                 state.discovered = scan_plugin_directories(&cfg.search_paths);
                 state.status_msg = Some(format!(
                     "Found {} compatible 64-bit VST2/VST3 plugins across {} folders.",
@@ -123,7 +127,10 @@ pub fn show_plugins_view(
                 ));
             }
 
-            if ui.button("+ Add Scan Folder").clicked() {
+            if ui
+                .button(RichText::new("+ ADD SCAN FOLDER").size(11.0).strong())
+                .clicked()
+            {
                 if let Some(folder) = rfd::FileDialog::new().pick_folder() {
                     if !cfg.search_paths.contains(&folder) {
                         cfg.search_paths.push(folder);
@@ -142,11 +149,11 @@ pub fn show_plugins_view(
 
     ui.add_space(8.0);
 
-    // Active Plugin Rack Slots.
-    card_frame().show(ui, |ui| {
+    // Active Plugin Chain Card.
+    acrylic_card(ui, |ui| {
         ui.label(
             RichText::new(format!("ACTIVE PLUGIN CHAIN ({})", cfg.slots.len()))
-                .size(12.0)
+                .size(11.5)
                 .strong()
                 .color(ACCENT_CYAN),
         );
@@ -155,7 +162,7 @@ pub fn show_plugins_view(
         if cfg.slots.is_empty() {
             ui.label(
                 RichText::new(
-                    "No plugins loaded yet. Click '+ Import VST2 (.dll) / VST3 File' to load ReaEQ / ReaComp / any 64-bit plugin, or scan your VST folders below.",
+                    "No plugins loaded yet. Click '+ IMPORT VST2 (.DLL) / VST3 FILE' to load ReaEQ / ReaComp / any 64-bit plugin, or scan your VST folders below.",
                 )
                 .color(TEXT_MUTED),
             );
@@ -170,22 +177,22 @@ pub fn show_plugins_view(
                 let live_status = rack.slot_status(slot_id);
 
                 egui::Frame::NONE
-                    .fill(BG_DEEP)
+                    .fill(GLASS_RECESSED)
                     .stroke(Stroke::new(1.0, BORDER_SUBTLE))
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(egui::Margin::same(10))
                     .show(ui, |ui| {
                         let slot = &mut cfg.slots[idx];
                         ui.horizontal_wrapped(|ui| {
-                            if ui.checkbox(&mut slot.enabled, "").changed() {
+                            if fluent_toggle(ui, &mut slot.enabled, ACCENT_CYAN).changed() {
                                 changed = true;
                             }
-                            ui.label(RichText::new(&slot.name).strong().size(13.5));
+                            ui.label(RichText::new(&slot.name).strong().size(13.0));
                             status_pill(
                                 ui,
                                 slot.format.label(),
                                 match slot.format {
-                                    prism_core::PluginFormat::Vst2 => ACCENT_INDIGO,
+                                    prism_core::PluginFormat::Vst2 => ACCENT_VIOLET,
                                     prism_core::PluginFormat::Vst3 => ACCENT_CYAN,
                                 },
                             );
@@ -315,7 +322,6 @@ pub fn show_plugins_view(
                                 .color(TEXT_MUTED),
                         );
 
-                        // Optional expandable parameter sliders.
                         if state.expanded_params.contains(&slot_id) {
                             ui.add_space(6.0);
                             let params = rack.slot_parameters(slot_id);
@@ -389,11 +395,11 @@ pub fn show_plugins_view(
     ui.add_space(8.0);
 
     // Discovered Plugin Browser & Scan Folders Card.
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(format!("PLUGIN BROWSER ({} FOUND)", state.discovered.len()))
-                    .size(12.0)
+                    .size(11.5)
                     .strong()
                     .color(ACCENT_CYAN),
             );
@@ -410,7 +416,7 @@ pub fn show_plugins_view(
         if state.discovered.is_empty() {
             ui.label(
                 RichText::new(
-                    "Click 'Scan Installed Plugin Folders' to discover ReaPlugs, VST2, and VST3 plugins.",
+                    "Click 'SCAN INSTALLED FOLDERS' to discover ReaPlugs, VST2, and VST3 plugins.",
                 )
                 .size(11.5)
                 .color(TEXT_MUTED),

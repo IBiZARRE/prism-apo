@@ -9,8 +9,8 @@ use prism_apo::{
 use prism_core::{AppConfig, PrismPaths};
 
 use crate::theme::{
-    card_frame, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, BG_DEEP,
-    BORDER_SUBTLE, TEXT_MUTED,
+    acrylic_card, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE,
+    BORDER_SUBTLE, GLASS_RECESSED, TEXT_MUTED,
 };
 
 pub struct DevicesViewState {
@@ -77,13 +77,12 @@ pub fn show_devices_view(
 
     let dll_path = locate_source_apo_dll(paths);
 
-    // Top System & Safety Status Card.
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("WINDOWS AUDIO APO DEVICE MANAGER")
                     .strong()
-                    .size(14.0)
+                    .size(13.0)
                     .color(ACCENT_CYAN),
             );
             if state.is_elevated {
@@ -141,7 +140,8 @@ pub fn show_devices_view(
                     match launch_elevated_action("--elevated-restart-audio") {
                         Ok(()) => {
                             state.waiting_elevated_poll = Some(Instant::now());
-                            state.status_msg = Some("Requested UAC elevation to restart Audiosrv…".into());
+                            state.status_msg =
+                                Some("Requested UAC elevation to restart Audiosrv…".into());
                         }
                         Err(e) => state.status_msg = Some(format!("Elevation failed: {e}")),
                     }
@@ -162,14 +162,13 @@ pub fn show_devices_view(
 
     ui.add_space(8.0);
 
-    // Endpoint Cards.
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.label(
             RichText::new(format!(
                 "ACTIVE PLAYBACK ENDPOINTS ({})",
                 state.endpoints.len()
             ))
-            .size(12.0)
+            .size(11.5)
             .strong()
             .color(ACCENT_CYAN),
         );
@@ -181,13 +180,13 @@ pub fn show_devices_view(
             .show(ui, |ui| {
                 for ep in &endpoints_snapshot {
                     egui::Frame::NONE
-                        .fill(BG_DEEP)
+                        .fill(GLASS_RECESSED)
                         .stroke(Stroke::new(1.0, BORDER_SUBTLE))
                         .corner_radius(CornerRadius::same(8))
                         .inner_margin(egui::Margin::same(10))
                         .show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(RichText::new(&ep.friendly_name).strong().size(13.5));
+                                ui.label(RichText::new(&ep.friendly_name).strong().size(13.0));
                                 if ep.is_default {
                                     status_pill(ui, "Default Device", ACCENT_CYAN);
                                 }
@@ -255,7 +254,9 @@ pub fn show_devices_view(
                                 }
 
                                 ui.separator();
-                                ui.label(RichText::new("Device Profile:").size(11.5).color(TEXT_MUTED));
+                                ui.label(
+                                    RichText::new("Device Profile:").size(11.5).color(TEXT_MUTED),
+                                );
                                 let current_binding = app_cfg
                                     .device_profiles
                                     .get(&ep.device_guid)

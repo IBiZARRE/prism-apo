@@ -21,3 +21,7 @@ serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+raw-window-handle.workspace = true

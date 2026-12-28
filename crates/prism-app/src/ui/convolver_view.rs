@@ -5,9 +5,10 @@ use prism_core::wav_loader::load_wav_ir;
 use prism_core::{ConvolverConfig, PrismPaths};
 
 use crate::theme::{
-    card_frame, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, BG_DEEP,
-    BORDER_SUBTLE, TEXT_MUTED,
+    acrylic_card, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE,
+    ACCENT_VIOLET, BORDER_SUBTLE, GLASS_RECESSED, TEXT_MUTED, TEXT_PRIMARY,
 };
+use crate::widgets::{fluent_toggle, labeled_knob};
 
 #[derive(Default)]
 pub struct ConvolverViewState {
@@ -49,7 +50,6 @@ impl ConvolverViewState {
                     _ => format!("{ch}-ch Impulse Response"),
                 };
 
-                // Downsample channel 0 into 220 display bins for crisp waveform rendering.
                 if let Some(ch0) = ir.channels.first() {
                     let bins = 220usize;
                     let max_amp = ch0.iter().map(|v| v.abs()).fold(1e-9_f64, f64::max);
@@ -82,25 +82,25 @@ pub fn show_convolver_view(
     let mut changed = false;
     state.refresh_preview(&conv.ir_path);
 
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .checkbox(
-                    &mut conv.enabled,
-                    RichText::new("Partitioned FFT Convolver Active").strong().size(14.0),
-                )
-                .changed()
-            {
+            if fluent_toggle(ui, &mut conv.enabled, ACCENT_CYAN).changed() {
                 changed = true;
             }
+            ui.label(
+                RichText::new("PARTITIONED FFT CONVOLVER ACTIVE")
+                    .strong()
+                    .size(13.0)
+                    .color(if conv.enabled { TEXT_PRIMARY } else { TEXT_MUTED }),
+            );
             if !state.mode_badge.is_empty() {
                 status_pill(ui, &state.mode_badge, ACCENT_EMERALD);
             }
         });
-        ui.add_space(4.0);
+        ui.add_space(5.0);
         ui.label(
             RichText::new(
-                "Load REW room correction sweeps, audiophile speaker/headphone filters, 4-channel True Stereo reverbs, or 14-channel HeSuVi 7.1 HRIR files (.wav). Imported files are automatically staged into ProgramData so Windows audiodg.exe can read them reliably.",
+                "Load REW room correction sweeps, headphone/speaker filters, 4-channel True Stereo reverbs, or 14-channel HeSuVi 7.1 HRIR files (.wav). Imported files are automatically staged into ProgramData so Windows audiodg.exe always has read access.",
             )
             .size(12.0)
             .color(TEXT_MUTED),
@@ -109,7 +109,7 @@ pub fn show_convolver_view(
 
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button(RichText::new("Import Impulse Response (.wav)").strong())
+                .button(RichText::new("IMPORT IMPULSE RESPONSE (.WAV)").size(11.5).strong())
                 .clicked()
             {
                 if let Some(src) = rfd::FileDialog::new()
@@ -136,7 +136,11 @@ pub fn show_convolver_view(
                 }
             }
 
-            if conv.ir_path.is_some() && ui.button(RichText::new("Unload IR").color(ACCENT_ROSE)).clicked() {
+            if conv.ir_path.is_some()
+                && ui
+                    .button(RichText::new("UNLOAD IR").size(11.5).color(ACCENT_ROSE))
+                    .clicked()
+            {
                 conv.ir_path = None;
                 conv.ir_display_name = "None loaded".into();
                 conv.enabled = false;
@@ -158,14 +162,19 @@ pub fn show_convolver_view(
 
     ui.add_space(10.0);
 
-    // Waveform preview card.
-    card_frame().show(ui, |ui| {
-        ui.label(RichText::new("IMPULSE RESPONSE WAVEFORM").size(12.0).strong().color(ACCENT_CYAN));
+    // Smoked glass waveform viewer.
+    acrylic_card(ui, |ui| {
+        ui.label(
+            RichText::new("IMPULSE RESPONSE WAVEFORM")
+                .size(11.5)
+                .strong()
+                .color(ACCENT_CYAN),
+        );
         ui.add_space(6.0);
         let (rect, _) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), 150.0), Sense::hover());
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 170.0), Sense::hover());
         let p = ui.painter_at(rect);
-        p.rect_filled(rect, CornerRadius::same(8), BG_DEEP);
+        p.rect_filled(rect, CornerRadius::same(8), GLASS_RECESSED);
         p.rect_stroke(
             rect,
             CornerRadius::same(8),
@@ -175,11 +184,11 @@ pub fn show_convolver_view(
         let mid_y = rect.center().y;
         p.line_segment(
             [Pos2::new(rect.left() + 8.0, mid_y), Pos2::new(rect.right() - 8.0, mid_y)],
-            Stroke::new(1.0, Color32::from_rgba_unmultiplied(148, 163, 184, 50)),
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(148, 176, 220, 48)),
         );
 
         if state.waveform_preview.len() >= 2 {
-            let plot = rect.shrink2(egui::vec2(10.0, 12.0));
+            let plot = rect.shrink2(egui::vec2(10.0, 14.0));
             let n = state.waveform_preview.len();
             let mut pts = Vec::with_capacity(n);
             for (i, &val) in state.waveform_preview.iter().enumerate() {
@@ -187,7 +196,11 @@ pub fn show_convolver_view(
                 let y = mid_y - val * (plot.height() * 0.48);
                 pts.push(Pos2::new(x, y));
             }
-            p.add(Shape::line(pts, Stroke::new(1.8, ACCENT_CYAN)));
+            p.add(Shape::line(
+                pts.clone(),
+                Stroke::new(4.5, Color32::from_rgba_unmultiplied(56, 204, 255, 42)),
+            ));
+            p.add(Shape::line(pts, Stroke::new(1.9, ACCENT_CYAN)));
         } else {
             p.text(
                 rect.center(),
@@ -201,45 +214,54 @@ pub fn show_convolver_view(
 
     ui.add_space(10.0);
 
-    // Convolver parameters card.
-    card_frame().show(ui, |ui| {
-        ui.label(RichText::new("CONVOLVER ENGINE SETTINGS").size(12.0).strong().color(ACCENT_CYAN));
-        ui.add_space(8.0);
+    // Rotary controls + Partition settings.
+    acrylic_card(ui, |ui| {
+        ui.label(
+            RichText::new("CONVOLVER ENGINE SETTINGS")
+                .size(11.5)
+                .strong()
+                .color(ACCENT_CYAN),
+        );
+        ui.add_space(10.0);
 
-        egui::Grid::new("convolver_params_grid")
-            .num_columns(2)
-            .spacing([18.0, 10.0])
-            .show(ui, |ui| {
-                ui.label("Wet / Dry Mix:");
+        ui.columns(2, |cols| {
+            cols[0].columns(2, |knobs| {
                 let mut wet_pct = conv.wet_mix * 100.0;
-                if ui
-                    .add(
-                        egui::Slider::new(&mut wet_pct, 0.0..=100.0)
-                            .suffix("%")
-                            .fixed_decimals(0),
-                    )
-                    .changed()
-                {
+                if labeled_knob(
+                    &mut knobs[0],
+                    "conv_wet_knob",
+                    "WET / DRY",
+                    format!("{wet_pct:.0}%"),
+                    &mut wet_pct,
+                    0.0..=100.0,
+                    100.0,
+                    false,
+                    ACCENT_CYAN,
+                    ACCENT_VIOLET,
+                ) {
                     conv.wet_mix = wet_pct / 100.0;
                     changed = true;
                 }
-                ui.end_row();
-
-                ui.label("Convolver Preamp:");
-                if ui
-                    .add(
-                        egui::Slider::new(&mut conv.preamp_db, -24.0..=18.0)
-                            .suffix(" dB")
-                            .fixed_decimals(1),
-                    )
-                    .changed()
-                {
+                if labeled_knob(
+                    &mut knobs[1],
+                    "conv_preamp_knob",
+                    "PREAMP",
+                    format!("{:+.1} dB", conv.preamp_db),
+                    &mut conv.preamp_db,
+                    -24.0..=18.0,
+                    0.0,
+                    false,
+                    ACCENT_AMBER,
+                    ACCENT_CYAN,
+                ) {
                     changed = true;
                 }
-                ui.end_row();
+            });
 
-                ui.label("FFT Partition Block Size:");
-                ui.horizontal(|ui| {
+            cols[1].vertical(|ui| {
+                ui.label(RichText::new("FFT Partition Block Size:").size(11.5).color(TEXT_MUTED));
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
                     for &blk in &[256usize, 512, 1024, 2048] {
                         if ui
                             .selectable_value(
@@ -253,20 +275,15 @@ pub fn show_convolver_view(
                         }
                     }
                 });
-                ui.end_row();
-
-                ui.label("Energy Normalization:");
-                if ui
-                    .checkbox(
-                        &mut conv.auto_normalize,
-                        "Auto-normalize IR L2 energy (prevents unexpected gain jumps)",
-                    )
-                    .changed()
-                {
-                    changed = true;
-                }
-                ui.end_row();
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    if fluent_toggle(ui, &mut conv.auto_normalize, ACCENT_EMERALD).changed() {
+                        changed = true;
+                    }
+                    ui.label("Auto-normalize IR L2 energy (prevents gain jumps)");
+                });
             });
+        });
     });
 
     changed

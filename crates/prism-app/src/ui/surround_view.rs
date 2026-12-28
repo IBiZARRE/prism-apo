@@ -3,9 +3,10 @@ use prism_core::ipc::TelemetrySnapshot;
 use prism_core::{ChannelTrim, PrismPaths, SurroundConfig, SurroundMode, CHANNEL_NAMES_7_1};
 
 use crate::theme::{
-    card_frame, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE,
-    BG_DEEP, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY,
+    acrylic_card, status_pill, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_MAGENTA,
+    ACCENT_ROSE, ACCENT_VIOLET, BG_DEEP, BORDER_SUBTLE, GLASS_RECESSED, TEXT_MUTED, TEXT_PRIMARY,
 };
+use crate::widgets::{fluent_toggle, labeled_knob};
 
 #[derive(Default)]
 pub struct SurroundViewState {
@@ -21,19 +22,17 @@ pub fn show_surround_view(
 ) -> bool {
     let mut changed = false;
 
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .checkbox(
-                    &mut sur.enabled,
-                    RichText::new("5.1 / 7.1 Surround & Spatial Engine Active")
-                        .strong()
-                        .size(14.0),
-                )
-                .changed()
-            {
+            if fluent_toggle(ui, &mut sur.enabled, ACCENT_CYAN).changed() {
                 changed = true;
             }
+            ui.label(
+                RichText::new("5.1 / 7.1 SURROUND & SPATIAL ENGINE ACTIVE")
+                    .strong()
+                    .size(13.0)
+                    .color(if sur.enabled { TEXT_PRIMARY } else { TEXT_MUTED }),
+            );
             status_pill(
                 ui,
                 sur.mode.label(),
@@ -53,21 +52,20 @@ pub fn show_surround_view(
 
     ui.add_space(8.0);
 
-    // Two-column layout: 7.1 Room Radar Visualization + Spatial Parameters.
     ui.columns(2, |cols| {
         // Left: Top-Down 7.1 Speaker Soundstage Radar.
-        card_frame().show(&mut cols[0], |ui| {
+        acrylic_card(&mut cols[0], |ui| {
             ui.label(
                 RichText::new("7.1 SOUNDSTAGE MONITOR")
-                    .size(12.0)
+                    .size(11.5)
                     .strong()
                     .color(ACCENT_CYAN),
             );
-            ui.add_space(4.0);
+            ui.add_space(6.0);
             let (rect, _) =
-                ui.allocate_exact_size(egui::vec2(ui.available_width(), 240.0), Sense::hover());
+                ui.allocate_exact_size(egui::vec2(ui.available_width(), 252.0), Sense::hover());
             let p = ui.painter_at(rect);
-            p.rect_filled(rect, CornerRadius::same(8), BG_DEEP);
+            p.rect_filled(rect, CornerRadius::same(8), GLASS_RECESSED);
             p.rect_stroke(
                 rect,
                 CornerRadius::same(8),
@@ -78,29 +76,28 @@ pub fn show_surround_view(
             let c = rect.center();
             let r = rect.width().min(rect.height()) * 0.37;
 
-            // Concentric acoustic distance rings.
             for mult in [0.45_f32, 0.75, 1.0] {
                 p.circle_stroke(
                     c,
                     r * mult,
-                    Stroke::new(0.8, Color32::from_rgba_unmultiplied(148, 163, 184, 35)),
+                    Stroke::new(0.9, Color32::from_rgba_unmultiplied(148, 176, 220, 38)),
                 );
             }
 
-            // Listener head icon at center.
-            p.circle_filled(c, 13.0, Color32::from_rgb(35, 44, 64));
-            p.circle_stroke(c, 13.0, Stroke::new(1.5, ACCENT_CYAN));
+            // Subtle listener head glow & icon at center.
+            p.circle_filled(c, 22.0, Color32::from_rgba_unmultiplied(56, 204, 255, 18));
+            p.circle_filled(c, 13.0, Color32::from_rgb(28, 38, 58));
+            p.circle_stroke(c, 13.0, Stroke::new(1.6, ACCENT_CYAN));
             p.line_segment(
-                [Pos2::new(c.x, c.y - 13.0), Pos2::new(c.x, c.y - 21.0)],
+                [Pos2::new(c.x, c.y - 13.0), Pos2::new(c.x, c.y - 22.0)],
                 Stroke::new(2.0, ACCENT_CYAN),
             );
 
-            // Standard 7.1 speaker azimuth angles (degrees, 0 = straight ahead, clockwise).
             let speakers: [(usize, f32, f32); 8] = [
                 (0, -30.0, 1.0),  // FL
                 (1, 30.0, 1.0),   // FR
                 (2, 0.0, 1.0),    // FC
-                (3, 18.0, 0.66),  // LFE
+                (3, 18.0, 0.65),  // LFE
                 (4, -145.0, 1.0), // BL
                 (5, 145.0, 1.0),  // BR
                 (6, -90.0, 1.0),  // SL
@@ -118,15 +115,16 @@ pub fn show_surround_view(
                 let activity = ((peak_db + 54.0) / 54.0).clamp(0.0, 1.0);
 
                 if !trim.mute && activity > 0.05 {
-                    let halo_r = 14.0 + activity * 14.0;
+                    let halo_r = 14.0 + activity * 16.0;
+                    let halo_col = if idx == 3 { ACCENT_VIOLET } else { ACCENT_CYAN };
                     p.circle_filled(
                         pos,
                         halo_r,
                         Color32::from_rgba_unmultiplied(
-                            56,
-                            189,
-                            248,
-                            (activity * 90.0) as u8,
+                            halo_col.r(),
+                            halo_col.g(),
+                            halo_col.b(),
+                            (activity * 95.0) as u8,
                         ),
                     );
                 }
@@ -134,7 +132,7 @@ pub fn show_surround_view(
                 let node_color = if trim.mute {
                     ACCENT_ROSE
                 } else if idx == 3 {
-                    ACCENT_INDIGO
+                    ACCENT_VIOLET
                 } else if sur.enabled {
                     ACCENT_EMERALD
                 } else {
@@ -152,84 +150,89 @@ pub fn show_surround_view(
             }
         });
 
-        // Right: Mode-specific Spatial & Bass Management Controls.
-        card_frame().show(&mut cols[1], |ui| {
+        // Right: 4 Rotary Spatial Dials + HeSuVi HRIR + LR4 Bass Management.
+        acrylic_card(&mut cols[1], |ui| {
             ui.label(
                 RichText::new("SPATIAL & BASS MANAGEMENT")
-                    .size(12.0)
+                    .size(11.5)
                     .strong()
                     .color(ACCENT_CYAN),
             );
+            ui.add_space(8.0);
+
+            ui.columns(4, |knobs| {
+                let mut amb = sur.room_ambience * 100.0;
+                if labeled_knob(
+                    &mut knobs[0],
+                    "sur_amb_knob",
+                    "AMBIENCE",
+                    format!("{amb:.0}%"),
+                    &mut amb,
+                    0.0..=100.0,
+                    25.0,
+                    false,
+                    ACCENT_CYAN,
+                    ACCENT_VIOLET,
+                ) {
+                    sur.room_ambience = amb / 100.0;
+                    changed = true;
+                }
+
+                let mut width = sur.spatial_width * 100.0;
+                if labeled_knob(
+                    &mut knobs[1],
+                    "sur_width_knob",
+                    "WIDTH",
+                    format!("{width:.0}%"),
+                    &mut width,
+                    0.0..=150.0,
+                    100.0,
+                    false,
+                    ACCENT_CYAN,
+                    ACCENT_MAGENTA,
+                ) {
+                    sur.spatial_width = width / 100.0;
+                    changed = true;
+                }
+
+                let mut cen = sur.center_extract * 100.0;
+                if labeled_knob(
+                    &mut knobs[2],
+                    "sur_cen_knob",
+                    "CENTER",
+                    format!("{cen:.0}%"),
+                    &mut cen,
+                    0.0..=100.0,
+                    65.0,
+                    false,
+                    ACCENT_AMBER,
+                    ACCENT_CYAN,
+                ) {
+                    sur.center_extract = cen / 100.0;
+                    changed = true;
+                }
+
+                let mut cf = sur.crossfeed_strength * 100.0;
+                if labeled_knob(
+                    &mut knobs[3],
+                    "sur_cf_knob",
+                    "CROSSFEED",
+                    format!("{cf:.0}%"),
+                    &mut cf,
+                    0.0..=100.0,
+                    45.0,
+                    false,
+                    ACCENT_VIOLET,
+                    ACCENT_CYAN,
+                ) {
+                    sur.crossfeed_strength = cf / 100.0;
+                    changed = true;
+                }
+            });
+
             ui.add_space(6.0);
-
-            egui::Grid::new("surround_controls_grid")
-                .num_columns(2)
-                .spacing([14.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label("Room Ambience:");
-                    let mut amb_pct = sur.room_ambience * 100.0;
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut amb_pct, 0.0..=100.0)
-                                .suffix("%")
-                                .fixed_decimals(0),
-                        )
-                        .changed()
-                    {
-                        sur.room_ambience = amb_pct / 100.0;
-                        changed = true;
-                    }
-                    ui.end_row();
-
-                    ui.label("Spatial Width:");
-                    let mut width_pct = sur.spatial_width * 100.0;
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut width_pct, 0.0..=150.0)
-                                .suffix("%")
-                                .fixed_decimals(0),
-                        )
-                        .changed()
-                    {
-                        sur.spatial_width = width_pct / 100.0;
-                        changed = true;
-                    }
-                    ui.end_row();
-
-                    ui.label("Center Extraction:");
-                    let mut cen_pct = sur.center_extract * 100.0;
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut cen_pct, 0.0..=100.0)
-                                .suffix("%")
-                                .fixed_decimals(0),
-                        )
-                        .changed()
-                    {
-                        sur.center_extract = cen_pct / 100.0;
-                        changed = true;
-                    }
-                    ui.end_row();
-
-                    ui.label("BS2B Crossfeed:");
-                    let mut cf_pct = sur.crossfeed_strength * 100.0;
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut cf_pct, 0.0..=100.0)
-                                .suffix("%")
-                                .fixed_decimals(0),
-                        )
-                        .changed()
-                    {
-                        sur.crossfeed_strength = cf_pct / 100.0;
-                        changed = true;
-                    }
-                    ui.end_row();
-                });
-
             ui.separator();
 
-            // External HeSuVi 14-channel HRIR override for Binaural mode.
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Load HeSuVi 14-ch HRIR (.wav)").clicked() {
                     if let Some(src) = rfd::FileDialog::new()
@@ -262,23 +265,23 @@ pub fn show_surround_view(
                 .and_then(|p| p.file_name())
                 .map(|n| format!("Custom HRIR: {}", n.to_string_lossy()))
                 .unwrap_or_else(|| "HRTF: Built-in High-Fidelity Parametric 7.1".into());
-            ui.label(RichText::new(hrir_label).size(11.5).color(TEXT_MUTED));
+            ui.label(RichText::new(hrir_label).size(11.0).color(TEXT_MUTED));
 
             ui.separator();
 
-            // Linkwitz-Riley 4th-Order LFE Bass Management.
-            if ui
-                .checkbox(
-                    &mut sur.lfe_bass_management,
-                    RichText::new("Linkwitz-Riley 24 dB/oct LFE Bass Management").strong(),
-                )
-                .changed()
-            {
-                changed = true;
-            }
+            ui.horizontal(|ui| {
+                if fluent_toggle(ui, &mut sur.lfe_bass_management, ACCENT_VIOLET).changed() {
+                    changed = true;
+                }
+                ui.label(
+                    RichText::new("Linkwitz-Riley 24 dB/oct LFE Bass Management")
+                        .size(11.5)
+                        .strong(),
+                );
+            });
             ui.add_enabled_ui(sur.lfe_bass_management, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Crossover:");
+                    ui.label(RichText::new("Crossover:").size(11.5).color(TEXT_MUTED));
                     if ui
                         .add(
                             egui::Slider::new(&mut sur.lfe_crossover_hz, 40.0..=200.0)
@@ -291,7 +294,7 @@ pub fn show_surround_view(
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label("LFE Trim:");
+                    ui.label(RichText::new("LFE Trim:").size(11.5).color(TEXT_MUTED));
                     if ui
                         .add(
                             egui::Slider::new(&mut sur.lfe_gain_db, -12.0..=12.0)
@@ -313,12 +316,12 @@ pub fn show_surround_view(
 
     ui.add_space(8.0);
 
-    // Per-speaker calibration table (Gain, Acoustic Distance Delay, Phase, Mute).
-    card_frame().show(ui, |ui| {
+    // Per-speaker room calibration matrix.
+    acrylic_card(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("PER-SPEAKER ROOM CALIBRATION (GAIN • TIME ALIGNMENT • PHASE)")
-                    .size(12.0)
+                    .size(11.5)
                     .strong()
                     .color(ACCENT_CYAN),
             );
@@ -370,7 +373,6 @@ pub fn show_surround_view(
                         changed = true;
                     }
 
-                    // Speed of sound ~ 343 m/s (0.343 m/ms, 1.125 ft/ms).
                     let meters = trim.delay_ms * 0.343;
                     let feet = meters * 3.28084;
                     ui.label(

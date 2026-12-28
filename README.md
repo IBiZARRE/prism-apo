@@ -7,6 +7,7 @@ PrismAPO is an open-source, modern Rust replacement for Equalizer APO—combinin
 ## Key Features
 
 - **Native System-Wide Windows APO (`prism_apo.dll`):** Processes all shared-mode Windows audio directly inside `audiodg.exe` with ultra-low latency and zero virtual audio cables.
+- **Windows 11 Acrylic / Mica Mastering Console UI (`prism-apo.exe`):** Borderless custom Windows 11 window with live OS-level DWM **Acrylic Blur / Mica / Mica Alt / Solid** backdrop switching, machined glowing rotary dials, segmented peak-hold LED meter bridge, and spectral 64-band RTA analyzer.
 - **64-Bit Internal Precision DSP Core (`prism-dsp`):**
   - **Parametric EQ:** Unlimited bands (Peaking, Low/High Shelf, Low/High Pass, Band Pass, Notch, All Pass), per-channel targeting (up to 7.1), interactive draggable frequency response curve, automatic negative headroom protection, and **AutoEQ / Equalizer APO `.txt`** import & export.
   - **Partitioned FFT Convolver:** Low-latency overlap-save convolution for room correction (REW `.wav`), headphone profiles, True Stereo 4-channel IRs, and **14-channel HeSuVi 7.1 HRIRs** with automatic sample-rate resampling.

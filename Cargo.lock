@@ -2543,7 +2543,7 @@ dependencies = [
 
 [[package]]
 name = "prism-apo"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "parking_lot",
@@ -2558,7 +2558,7 @@ dependencies = [
 
 [[package]]
 name = "prism-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "eframe",
  "egui",
@@ -2566,17 +2566,19 @@ dependencies = [
  "prism-core",
  "prism-dsp",
  "prism-plugins",
+ "raw-window-handle",
  "rfd",
  "serde",
  "serde_json",
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "windows 0.101.0",
 ]
 
 [[package]]
 name = "prism-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hound",
  "serde",
@@ -2589,7 +2591,7 @@ dependencies = [
 
 [[package]]
 name = "prism-dsp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "prism-core",
  "rustfft",
@@ -2598,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "prism-plugins"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "libloading 0.9.1",

@@ -4,6 +4,8 @@ mod app;
 mod audition;
 mod theme;
 mod ui;
+mod widgets;
+mod win_backdrop;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -31,8 +33,10 @@ fn main() -> ExitCode {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("PrismAPO — Windows Audio DSP Studio")
-            .with_inner_size([1320.0, 840.0])
-            .with_min_inner_size([1020.0, 660.0]),
+            .with_inner_size([1340.0, 840.0])
+            .with_min_inner_size([1080.0, 680.0])
+            .with_decorations(false)
+            .with_transparent(true),
         ..Default::default()
     };
 
@@ -41,7 +45,7 @@ fn main() -> ExitCode {
         options,
         Box::new(|cc| {
             theme::apply_studio_theme(&cc.egui_ctx);
-            Ok(Box::new(app::PrismStudioApp::new()))
+            Ok(Box::new(app::PrismStudioApp::new(cc)))
         }),
     ) {
         Ok(()) => ExitCode::SUCCESS,
@@ -87,7 +91,10 @@ fn try_handle_elevated_cli(args: &[String]) -> Option<ExitCode> {
                 Ok(()) => {
                     write_elevated_status(
                         &paths,
-                        &format!("OK: Installed PrismAPO ({}) on {friendly} and restarted Windows Audio.", mode.label()),
+                        &format!(
+                            "OK: Installed PrismAPO ({}) on {friendly} and restarted Windows Audio.",
+                            mode.label()
+                        ),
                     );
                     Some(ExitCode::SUCCESS)
                 }
@@ -103,7 +110,9 @@ fn try_handle_elevated_cli(args: &[String]) -> Option<ExitCode> {
                 Ok(()) => {
                     write_elevated_status(
                         &paths,
-                        &format!("OK: Restored original OEM audio configuration for {guid} and restarted Windows Audio."),
+                        &format!(
+                            "OK: Restored original OEM audio configuration for {guid} and restarted Windows Audio."
+                        ),
                     );
                     Some(ExitCode::SUCCESS)
                 }

@@ -27,10 +27,10 @@ impl AuditionSignal {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Off => "Off (Live Windows Audio)",
-            Self::PinkNoise => "Test: Studio Pink Noise (-14 dBFS)",
-            Self::SineSweep => "Test: Log Sine Sweep (20 Hz - 20 kHz)",
-            Self::Surround71Walk => "Test: 7.1 Channel Walk",
+            Self::Off => "Audition: Off",
+            Self::PinkNoise => "Audition: Pink Noise",
+            Self::SineSweep => "Audition: Sine Sweep",
+            Self::Surround71Walk => "Audition: 7.1 Walk",
         }
     }
 }

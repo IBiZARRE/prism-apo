@@ -477,6 +477,38 @@ pub struct NamedProfile {
     pub rack: RackConfig,
 }
 
+/// Windows 11 DWM desktop translucency material for the PrismAPO studio window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum BackdropStyle {
+    /// Smoked Windows 11 Acrylic frosted glass blur (default).
+    #[default]
+    Acrylic,
+    /// Subtle Windows 11 Mica wallpaper tint.
+    Mica,
+    /// Richer Windows 11 Mica Alt tabbed backdrop.
+    MicaAlt,
+    /// Solid dark smoked prism aurora backdrop (no OS transparency).
+    Solid,
+}
+
+impl BackdropStyle {
+    pub const ALL: [BackdropStyle; 4] = [
+        Self::Acrylic,
+        Self::Mica,
+        Self::MicaAlt,
+        Self::Solid,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Acrylic => "Acrylic Blur",
+            Self::Mica => "Mica Glass",
+            Self::MicaAlt => "Mica Alt",
+            Self::Solid => "Solid Dark",
+        }
+    }
+}
+
 /// Top-level persisted application configuration written to `C:\ProgramData\PrismAPO\active_config.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppConfig {
@@ -485,6 +517,8 @@ pub struct AppConfig {
     /// Optional per-endpoint profile mapping (Windows MMDevice endpoint ID -> profile name).
     pub device_profiles: BTreeMap<String, String>,
     pub saved_profiles: Vec<NamedProfile>,
+    #[serde(default)]
+    pub backdrop_style: BackdropStyle,
 }
 
 impl Default for AppConfig {
@@ -495,6 +529,7 @@ impl Default for AppConfig {
             rack: default_rack.clone(),
             device_profiles: BTreeMap::new(),
             saved_profiles: built_in_profiles(),
+            backdrop_style: BackdropStyle::Acrylic,
         }
     }
 }

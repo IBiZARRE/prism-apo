@@ -1,25 +1,64 @@
-use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use egui::{Color32, CornerRadius, RichText, Sense, Stroke, StrokeKind, Ui};
 use prism_core::ipc::TelemetrySnapshot;
 use prism_core::{RackConfig, StageKind, CHANNEL_NAMES_7_1};
 
 use crate::theme::{
-    card_frame, db_meter_color, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, BG_DEEP,
-    BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY,
+    acrylic_card, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, BORDER_SUBTLE,
+    GLASS_RECESSED, TEXT_MUTED, TEXT_PRIMARY,
 };
+use crate::widgets::draw_segmented_led_meter;
 
-/// Right-hand mastering sidebar: live multi-channel Input/Output Peak meters,
-/// Limiter Gain Reduction bar, and interactive DSP Signal Chain order controls.
+/// Peak-hold ballistics for crisp floating peak LED indicators on the meter bridge.
+pub struct MeterHoldState {
+    in_hold_db: f32,
+    out_hold_db: [f32; 8],
+}
+
+impl Default for MeterHoldState {
+    fn default() -> Self {
+        Self {
+            in_hold_db: -96.0,
+            out_hold_db: [-96.0; 8],
+        }
+    }
+}
+
+impl MeterHoldState {
+    fn update(&mut self, in_db: f32, out_db: &[f32; 8], active_ch: usize) {
+        if in_db >= self.in_hold_db {
+            self.in_hold_db = in_db;
+        } else {
+            self.in_hold_db = (self.in_hold_db - 0.35).max(in_db).max(-96.0);
+        }
+        for c in 0..active_ch.min(8) {
+            if out_db[c] >= self.out_hold_db[c] {
+                self.out_hold_db[c] = out_db[c];
+            } else {
+                self.out_hold_db[c] = (self.out_hold_db[c] - 0.35).max(out_db[c]).max(-96.0);
+            }
+        }
+    }
+}
+
+/// Right-hand mastering meter bridge: high-resolution segmented LED Input/Output Peak
+/// & Gain Reduction bars plus interactive frosted-glass Signal Chain Order strip.
 pub fn show_meters_and_chain_panel(
     ui: &mut Ui,
     rack: &mut RackConfig,
     telemetry: &TelemetrySnapshot,
+    hold: &mut MeterHoldState,
     apo_online: bool,
 ) -> bool {
     let mut changed = false;
 
-    card_frame().show(ui, |ui| {
+    acrylic_card(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("LIVE METERS").size(12.0).strong().color(ACCENT_CYAN));
+            ui.label(
+                RichText::new("LIVE METERS")
+                    .size(11.5)
+                    .strong()
+                    .color(ACCENT_CYAN),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let tag = if apo_online {
                     format!("{} kHz / {}ch", telemetry.sample_rate / 1000, telemetry.channels)
@@ -32,95 +71,99 @@ pub fn show_meters_and_chain_panel(
         ui.add_space(6.0);
 
         let active_ch = (telemetry.channels as usize).clamp(2, 8);
-        let meter_h = 190.0;
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), meter_h), Sense::hover());
-        let p = ui.painter();
-        p.rect_filled(rect, CornerRadius::same(6), BG_DEEP);
-        p.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, BORDER_SUBTLE), StrokeKind::Inside);
-
-        // Draw horizontal dB ticks (-48, -24, -12, -6, 0 dB).
-        for db in [-48.0_f32, -24.0, -12.0, -6.0, 0.0] {
-            let norm = db_to_norm(db);
-            let y = rect.bottom() - 18.0 - norm * (rect.height() - 28.0);
-            p.line_segment(
-                [Pos2::new(rect.left() + 4.0, y), Pos2::new(rect.right() - 4.0, y)],
-                Stroke::new(0.7, Color32::from_rgba_unmultiplied(148, 163, 184, 35)),
-            );
-        }
-
-        // Columns: Input L/R + Output channels (up to active_ch) + GR bar.
-        let num_cols = active_ch + 2; // In Avg + active_ch Out + GR
-        let pad = 6.0;
-        let usable_w = (rect.width() - pad * 2.0).max(20.0);
-        let col_gap = 4.0;
-        let bar_w = ((usable_w - col_gap * (num_cols as f32 - 1.0)) / (num_cols as f32)).max(6.0);
-        let top_y = rect.top() + 10.0;
-        let bot_y = rect.bottom() - 18.0;
-        let bar_h = (bot_y - top_y).max(20.0);
-
-        // Col 0: Input Peak (max across channels).
         let in_max = telemetry.input_peak_db[..active_ch]
             .iter()
             .copied()
             .fold(-96.0_f32, f32::max);
-        draw_vertical_meter(
+        hold.update(in_max, &telemetry.output_peak_db, active_ch);
+
+        let meter_h = 225.0;
+        let (rect, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), meter_h), Sense::hover());
+        let p = ui.painter();
+        p.rect_filled(rect, CornerRadius::same(8), GLASS_RECESSED);
+        p.rect_stroke(
+            rect,
+            CornerRadius::same(8),
+            Stroke::new(1.0, BORDER_SUBTLE),
+            StrokeKind::Inside,
+        );
+
+        // Columns: Input (IN) + active_ch Output channels + Gain Reduction (GR).
+        let num_cols = active_ch + 2;
+        let pad = 10.0;
+        let usable_w = (rect.width() - pad * 2.0).max(20.0);
+        let col_gap = if active_ch > 4 { 4.0 } else { 8.0 };
+        let bar_w = ((usable_w - col_gap * (num_cols as f32 - 1.0)) / (num_cols as f32)).max(8.0);
+        let top_y = rect.top() + 10.0;
+        let bot_y = rect.bottom() - 20.0;
+        let bar_h = (bot_y - top_y).max(20.0);
+
+        // Col 0: Input Peak LED bar.
+        draw_segmented_led_meter(
             p,
             rect.left() + pad,
             top_y,
             bar_w,
             bar_h,
             in_max,
+            hold.in_hold_db,
             "IN",
-            ACCENT_CYAN,
+            false,
         );
 
-        // Cols 1..=active_ch: Per-channel Output Peak meters.
+        // Cols 1..=active_ch: Per-channel Output Peak LED bars.
         for c in 0..active_ch {
             let x = rect.left() + pad + (c as f32 + 1.0) * (bar_w + col_gap);
-            let db = telemetry.output_peak_db[c];
             let label = if active_ch <= 2 {
                 if c == 0 { "L" } else { "R" }
             } else {
                 CHANNEL_NAMES_7_1[c]
             };
-            draw_vertical_meter(p, x, top_y, bar_w, bar_h, db, label, db_meter_color(db));
+            draw_segmented_led_meter(
+                p,
+                x,
+                top_y,
+                bar_w,
+                bar_h,
+                telemetry.output_peak_db[c],
+                hold.out_hold_db[c],
+                label,
+                false,
+            );
         }
 
-        // Last col: Gain Reduction (top-down amber/rose).
+        // Last col: Gain Reduction LED bar (top-down amber/rose).
         let gr_x = rect.left() + pad + (active_ch as f32 + 1.0) * (bar_w + col_gap);
-        let gr_rect = Rect::from_min_size(Pos2::new(gr_x, top_y), egui::vec2(bar_w, bar_h));
-        p.rect_filled(gr_rect, CornerRadius::same(3), Color32::from_rgb(24, 28, 38));
-        let gr_frac = (telemetry.gain_reduction_db.abs() / 24.0).clamp(0.0, 1.0);
-        if gr_frac > 0.005 {
-            let fill = Rect::from_min_size(
-                Pos2::new(gr_x, top_y),
-                egui::vec2(bar_w, bar_h * gr_frac),
-            );
-            p.rect_filled(fill, CornerRadius::same(3), ACCENT_AMBER);
-        }
-        p.text(
-            Pos2::new(gr_x + bar_w * 0.5, rect.bottom() - 8.0),
-            Align2::CENTER_CENTER,
+        draw_segmented_led_meter(
+            p,
+            gr_x,
+            top_y,
+            bar_w,
+            bar_h,
+            telemetry.gain_reduction_db,
+            telemetry.gain_reduction_db,
             "GR",
-            FontId::proportional(9.5),
-            ACCENT_AMBER,
+            true,
         );
 
-        ui.add_space(6.0);
+        ui.add_space(7.0);
         let out_max = telemetry.output_peak_db[..active_ch]
             .iter()
             .copied()
             .fold(-96.0_f32, f32::max);
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new(format!("Peak: {out_max:+.1} dB"))
-                    .size(11.5)
+                RichText::new(format!("PEAK: {out_max:+.1} dB"))
+                    .size(11.0)
+                    .strong()
                     .color(if out_max > -0.2 { ACCENT_ROSE } else { TEXT_PRIMARY }),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(format!("GR: -{:.1} dB", telemetry.gain_reduction_db.abs()))
-                        .size(11.5)
+                        .size(11.0)
+                        .strong()
                         .color(ACCENT_AMBER),
                 );
             });
@@ -130,14 +173,19 @@ pub fn show_meters_and_chain_panel(
     ui.add_space(10.0);
 
     // Signal Chain Order Card (reorderable DSP stages).
-    card_frame().show(ui, |ui| {
-        ui.label(RichText::new("SIGNAL CHAIN ORDER").size(12.0).strong().color(ACCENT_CYAN));
+    acrylic_card(ui, |ui| {
+        ui.label(
+            RichText::new("SIGNAL CHAIN ORDER")
+                .size(11.5)
+                .strong()
+                .color(ACCENT_CYAN),
+        );
         ui.label(
             RichText::new("Audio flows top to bottom in 64-bit float")
                 .size(10.5)
                 .color(TEXT_MUTED),
         );
-        ui.add_space(6.0);
+        ui.add_space(8.0);
 
         let len = rack.stage_order.len();
         let mut move_up: Option<usize> = None;
@@ -157,25 +205,40 @@ pub fn show_meters_and_chain_panel(
                 }
             };
 
+            let accent_dot = if active {
+                if stage == StageKind::ParametricEq {
+                    ACCENT_CYAN
+                } else {
+                    ACCENT_EMERALD
+                }
+            } else {
+                Color32::from_rgb(90, 102, 122)
+            };
+
             egui::Frame::NONE
-                .fill(BG_DEEP)
+                .fill(GLASS_RECESSED)
                 .stroke(Stroke::new(
                     1.0,
                     if active {
-                        Color32::from_rgba_unmultiplied(52, 211, 153, 90)
+                        Color32::from_rgba_unmultiplied(
+                            accent_dot.r(),
+                            accent_dot.g(),
+                            accent_dot.b(),
+                            105,
+                        )
                     } else {
                         BORDER_SUBTLE
                     },
                 ))
-                .corner_radius(CornerRadius::same(6))
-                .inner_margin(egui::Margin::symmetric(8, 5))
+                .corner_radius(CornerRadius::same(7))
+                .inner_margin(egui::Margin::symmetric(9, 6))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let dot_color = if active { ACCENT_EMERALD } else { TEXT_MUTED };
-                        ui.label(RichText::new("●").size(10.0).color(dot_color));
+                        ui.label(RichText::new("●").size(10.0).color(accent_dot));
                         ui.label(
                             RichText::new(short_stage_label(stage))
-                                .size(11.5)
+                                .size(12.0)
+                                .strong()
                                 .color(if active { TEXT_PRIMARY } else { TEXT_MUTED }),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -195,7 +258,7 @@ pub fn show_meters_and_chain_panel(
                         });
                     });
                 });
-            ui.add_space(3.0);
+            ui.add_space(4.0);
         }
 
         if let Some(i) = move_up {
@@ -219,37 +282,4 @@ fn short_stage_label(s: StageKind) -> &'static str {
         StageKind::PluginRack => "VST2/3 Rack",
         StageKind::Dynamics => "Comp / Limiter",
     }
-}
-
-fn db_to_norm(db: f32) -> f32 {
-    ((db + 60.0) / 60.0).clamp(0.0, 1.0)
-}
-
-fn draw_vertical_meter(
-    p: &egui::Painter,
-    x: f32,
-    top_y: f32,
-    width: f32,
-    height: f32,
-    db: f32,
-    label: &str,
-    color: Color32,
-) {
-    let bg = Rect::from_min_size(Pos2::new(x, top_y), egui::vec2(width, height));
-    p.rect_filled(bg, CornerRadius::same(3), Color32::from_rgb(24, 28, 38));
-
-    let norm = db_to_norm(db);
-    if norm > 0.005 {
-        let h = height * norm;
-        let fg = Rect::from_min_size(Pos2::new(x, top_y + height - h), egui::vec2(width, h));
-        p.rect_filled(fg, CornerRadius::same(3), color);
-    }
-
-    p.text(
-        Pos2::new(x + width * 0.5, top_y + height + 10.0),
-        Align2::CENTER_CENTER,
-        label,
-        FontId::proportional(9.5),
-        TEXT_MUTED,
-    );
 }
