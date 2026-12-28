@@ -179,6 +179,7 @@ pub fn show_meters_and_chain_panel(
                                 .color(if active { TEXT_PRIMARY } else { TEXT_MUTED }),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().button_padding = egui::vec2(5.0, 1.0);
                             if ui
                                 .add_enabled(idx + 1 < len, egui::Button::new("↓").small())
                                 .clicked()
@@ -212,11 +213,11 @@ pub fn show_meters_and_chain_panel(
 
 fn short_stage_label(s: StageKind) -> &'static str {
     match s {
-        StageKind::ParametricEq => "1. Parametric EQ",
-        StageKind::Convolver => "2. FFT Convolver",
-        StageKind::Surround => "3. 7.1 Surround",
-        StageKind::PluginRack => "4. VST2/VST3 Rack",
-        StageKind::Dynamics => "5. Comp / Limiter",
+        StageKind::ParametricEq => "Parametric EQ",
+        StageKind::Convolver => "FFT Convolver",
+        StageKind::Surround => "7.1 Surround",
+        StageKind::PluginRack => "VST2/3 Rack",
+        StageKind::Dynamics => "Comp / Limiter",
     }
 }
 

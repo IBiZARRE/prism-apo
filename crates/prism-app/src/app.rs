@@ -371,7 +371,7 @@ impl eframe::App for PrismStudioApp {
         // Right-hand Live Meters & Signal Chain Sidebar.
         egui::Panel::right("prism_meters_sidebar")
             .resizable(false)
-            .exact_size(225.0)
+            .exact_size(255.0)
             .frame(
                 egui::Frame::NONE
                     .fill(BG_PANEL)
